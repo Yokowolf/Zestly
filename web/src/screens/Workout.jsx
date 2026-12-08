@@ -493,7 +493,7 @@ export default function Workout({ open, onClose }) {
                   // ── Vista cuadrícula: el GIF protagonista + celdas de sets ──
                   if (viewMode === 'grid') {
                       return wrap(
-                          <div data-ex={e.exerciseId} className={`card max-h-[42dvh] overflow-y-auto overscroll-contain transition-colors duration-300 ${doneCard} ${focusRing} ${stage} ${sweep}`}>
+                          <div data-ex={e.exerciseId} className={`card transition-colors duration-300 ${doneCard} ${focusRing} ${stage} ${sweep}`}>
                             <button onClick={() => setDetail(ex)} className="block w-full bg-white" aria-label={`Ver detalle de ${ex.name || e.exerciseId}`}>
                               <ExerciseHero ex={ex} />
                             </button>
@@ -535,7 +535,7 @@ export default function Workout({ open, onClose }) {
                   }
 
                     return wrap(
-                        <div data-ex={e.exerciseId} className={`card max-h-[42dvh] overflow-y-auto overscroll-contain p-3 shadow-lg transition-colors duration-300 ${doneCard} ${focusRing} ${stage} ${sweep}`}>
+                        <div data-ex={e.exerciseId} className={`card p-3 shadow-lg transition-colors duration-300 ${doneCard} ${focusRing} ${stage} ${sweep}`}>
                           {head()}
                           {/* Encabezado de columnas: # | peso | reps | ✓ */}
                           <div className={`mt-3 grid items-center gap-2 px-0.5 text-[11px] font-bold uppercase tracking-wider text-ink2 ${timed ? 'grid-cols-[2rem_1fr_1fr_4rem_3rem]' : 'grid-cols-[2rem_1fr_1fr_3rem]'}`} aria-hidden>

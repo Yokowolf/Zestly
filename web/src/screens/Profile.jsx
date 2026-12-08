@@ -11,6 +11,8 @@ import { pushSupported, subscribeToPush, unsubscribeFromPush, isPushSubscribed }
 import { getKey, setKey } from '../lib/ai'
 import { calcNutrition, GOALS, ACTIVITIES } from '../lib/calc'
 import { Sheet, Button, Input, Chip } from '../components/ui'
+import { RestAlertEditor } from './RoutineBuilder'
+import { DEFAULT_ALERT, TONES } from '../lib/sound'
 import { exName } from '../lib/train'
 
 // Foto de perfil de Google — si falla al cargar (bloqueada por un
@@ -52,6 +54,7 @@ export default function Profile() {
   const s = useStore()
   const [editOpen, setEditOpen] = useState(false)
   const [keyOpen, setKeyOpen] = useState(false)
+  const [alertOpen, setAlertOpen] = useState(false)
   const [selectedBadge, setSelectedBadge] = useState(null)
   const name = s.profile.name || s.user?.displayName?.split(' ')[0] || 'Zestly'
 
@@ -103,6 +106,9 @@ export default function Profile() {
           </button>
         </Row>
         <NotificationsRow loggedIn={!!s.user} toast={s.toast} />
+        <Row icon={Bell} label="Aviso de descanso" onClick={() => setAlertOpen(true)}>
+          <span className="text-xs font-semibold text-ink2">{s.soundOn ? `${TONES[(s.defaultAlert || DEFAULT_ALERT).tone]?.label} · ${Math.round((s.defaultAlert || DEFAULT_ALERT).volume * 100)}%` : 'Silenciado'}</span>
+        </Row>
         <Row icon={GlassWater} label={`Meta de agua: ${s.waterGoal || 8} porciones`}>
           <div className="flex items-center gap-2">
             <button className="h-7 w-7 rounded-full border border-line text-ink2" onClick={() => s.patch({ waterGoal: Math.max(1, (s.waterGoal || 8) - 1) })}>−</button>
@@ -217,6 +223,10 @@ export default function Profile() {
 
       <EditProfileSheet open={editOpen} onClose={() => setEditOpen(false)} />
       <KeySheet open={keyOpen} onClose={() => setKeyOpen(false)} />
+      <Sheet open={alertOpen} onClose={() => setAlertOpen(false)} title="Aviso de descanso" subtitle="Tono y volumen por defecto (una rutina puede tener el suyo)">
+        <RestAlertEditor alert={s.defaultAlert || DEFAULT_ALERT} onChange={a => s.patch({ defaultAlert: a })} />
+        <p className="mt-3 text-[11px] leading-relaxed text-ink2">Si suena música en el teléfono, el aviso intenta bajarla un momento (iPhone con Safari reciente). En otros navegadores se mezcla con la música: usa «Alarma» o sube el volumen. Con la pantalla bloqueada o la app cerrada el navegador no puede reproducir sonido.</p>
+      </Sheet>
       <BadgeSheet badge={selectedBadge} unlocks={s.badgeUnlocks || {}} onClose={() => setSelectedBadge(null)} />
     </div>
   )

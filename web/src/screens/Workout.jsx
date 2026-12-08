@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Check, Circle, Plus, Minus, Search, Trash2, Timer, Flag, Flame, Trophy, Hash, Repeat2, Clock,
-  ChevronDown, ChevronUp, LayoutGrid, List, PersonStanding, Volume2, VolumeX, ArrowRight,
+  ChevronDown, ChevronUp, LayoutGrid, List, PersonStanding, Volume2, VolumeX, ArrowRight, Bell,
 } from 'lucide-react'
 import { DndContext, closestCenter } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
@@ -14,7 +14,7 @@ import { norm } from '../lib/calc'
 import { playAlert, playComplete, DEFAULT_ALERT } from '../lib/sound'
 import ExerciseSheet from './ExerciseSheet'
 import BodyMap from '../components/BodyMap'
-import { BankRow, SortableRow, useLongPressSensors } from './RoutineBuilder'
+import { BankRow, SortableRow, RestAlertEditor, useLongPressSensors } from './RoutineBuilder'
 
 const BLOCKS = [
   { id: 'warmup', label: 'Calentamiento', color: 'text-amber-600 dark:text-amber-400' },
@@ -40,6 +40,7 @@ export default function Workout({ open, onClose }) {
   const [focusId, setFocusId] = useState(null) // exerciseId a enfocar (recién agregado o "siguiente")
   const [sweepId, setSweepId] = useState(null) // exerciseId recién completado: barrido de luz (solo visual)
   const [, tick] = useState(0)
+  const [alertOpen, setAlertOpen] = useState(false)
   const [slot, setSlot] = useState(null) // contenedor fijo del ejercicio abierto
   const sensors = useLongPressSensors()
 
@@ -96,7 +97,7 @@ export default function Workout({ open, onClose }) {
   // Descanso: vive en la sesión (store), no en estado local — antes cambiar
   // de pestaña desmontaba la pantalla y el contador moría sin aviso.
   const rest = w?.rest || null
-  const alert = w?.restAlert || DEFAULT_ALERT
+  const alert = w?.restAlert || s.defaultAlert || DEFAULT_ALERT
   const restLeft = rest ? Math.max(0, Math.ceil((rest.end - Date.now()) / 1000)) : 0
   useEffect(() => {
     if (rest && restLeft === 0) {
@@ -314,6 +315,13 @@ export default function Workout({ open, onClose }) {
           >
             {s.soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
+          <button
+            onClick={() => setAlertOpen(true)}
+            className="icon-btn flex h-11 w-11 items-center justify-center rounded-xl"
+            aria-label="Configurar aviso de descanso: tono y volumen"
+          >
+            <Bell size={16} />
+          </button>
           <span className="ml-auto flex flex-col items-end leading-none" aria-label={`Tiempo de sesión ${fmtClock(elapsed)}`}>
             <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink2"><Clock size={11} aria-hidden /> Sesión</span>
             <span className="font-display text-2xl font-bold tabular-nums text-brand-700 dark:text-brand-300">{fmtClock(elapsed)}</span>
@@ -499,36 +507,74 @@ export default function Workout({ open, onClose }) {
                             </button>
                             <div className="p-3">
                               {head()}
-                              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                                {e.sets.map((st, si) => (
-                                  <div key={si} className={`rounded-xl border p-1.5 text-center transition-colors duration-300 ${st.done ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/30' : 'border-line bg-card2'}`}>
-                                    <div className="text-[11px] font-bold text-ink2">S{si + 1}</div>
-                                    <input
-                                      type="number" inputMode="decimal" placeholder={ghostW(si) != null ? String(ghostW(si)) : unitLbl()} aria-label={`Peso serie ${si + 1} (${unitLbl()})`}
-                                      disabled={ex.weight === false}
-                                      value={st.w != null ? fromKg(st.w) : ''}
-                                      onChange={ev => setField(ei, si, 'w', ev.target.value)}
-                                      className="w-full bg-transparent py-1 text-center font-display text-base font-bold outline-none placeholder:font-normal placeholder:text-ink3 disabled:opacity-40"
-                                    />
-                                    <input
-                                      type="number" inputMode="numeric" placeholder={timed ? fmtSec(timed.max) : ghostR(si) != null ? String(ghostR(si)) : 'reps'} aria-label={`Reps serie ${si + 1}`}
-                                      value={st.r ?? ''}
-                                      onChange={ev => setField(ei, si, 'r', ev.target.value)}
-                                      className="w-full border-t border-dashed border-line bg-transparent py-1 text-center text-base font-semibold outline-none placeholder:font-normal placeholder:text-ink3"
-                                    />
-                                    {timerBtn(st, si, 'mt-1 w-full')}
-                                    {checkBtn(st, si, 'mt-1 w-full')}
-                                  </div>
-                                ))}
-                                <button onClick={() => addSet(ei)} className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line text-xs font-semibold text-ink2 active:bg-card2" aria-label="Agregar serie">
-                                  <Plus size={18} aria-hidden /> serie
-                                </button>
-                              </div>
-                              {e.sets.length > 1 && (
-                                <button onClick={() => delSet(ei)} className="mt-1.5 flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-ink2" aria-label="Quitar la última serie">
-                                  <Minus size={14} /> quitar serie
-                                </button>
-                              )}
+                              {(() => {
+                                const cur = e.sets.findIndex(st => !st.done)
+                                const st = cur >= 0 ? e.sets[cur] : null
+                                const doneSets = e.sets.map((x, si) => ({ x, si })).filter(o => o.x.done)
+                                return (
+                                  <>
+                                    {st ? (
+                                      <div className="mt-3 rounded-2xl border border-brand-400/60 bg-card2 p-3">
+                                        <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-ink2">
+                                          <span>Serie {cur + 1} de {e.sets.length}</span>
+                                          {ghostTxt(cur) && <span className="font-semibold normal-case tracking-normal">{ghostTxt(cur)}</span>}
+                                        </div>
+                                        <div className="flex gap-2">
+                                          {ex.weight !== false && (
+                                            <label className="flex-1">
+                                              <span className="mb-0.5 block text-center text-[11px] font-bold uppercase text-ink2">{unitLbl()}</span>
+                                              <input
+                                                type="number" inputMode="decimal" placeholder={ghostW(cur) != null ? String(ghostW(cur)) : unitLbl()} aria-label={`Peso serie ${cur + 1} (${unitLbl()})`}
+                                                value={st.w != null ? fromKg(st.w) : ''}
+                                                onChange={ev => setField(ei, cur, 'w', ev.target.value)}
+                                                className="h-12 w-full rounded-xl border border-line bg-card text-center font-display text-xl font-bold outline-none placeholder:font-normal placeholder:text-ink3 focus:border-brand-500"
+                                              />
+                                            </label>
+                                          )}
+                                          <label className="flex-1">
+                                            <span className="mb-0.5 block text-center text-[11px] font-bold uppercase text-ink2">{timed ? 'Segundos' : 'Reps'}</span>
+                                            <input
+                                              type="number" inputMode="numeric" placeholder={timed ? fmtSec(timed.max) : ghostR(cur) != null ? String(ghostR(cur)) : 'reps'} aria-label={`Reps serie ${cur + 1}`}
+                                              value={st.r ?? ''}
+                                              onChange={ev => setField(ei, cur, 'r', ev.target.value)}
+                                              className="h-12 w-full rounded-xl border border-line bg-card text-center font-display text-xl font-bold outline-none placeholder:font-normal placeholder:text-ink3 focus:border-brand-500"
+                                            />
+                                          </label>
+                                        </div>
+                                        {timerBtn(st, cur, 'mt-2 w-full')}
+                                        <button onClick={() => toggleSet(ei, cur)} className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 text-sm font-bold text-white shadow-[0_2px_10px_-2px_rgb(14_116_144/0.5)] active:scale-[0.97]">
+                                          <Check size={18} strokeWidth={3} aria-hidden /> Registrar serie {cur + 1}
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-emerald-500/10 py-3 text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                                        <Check size={16} strokeWidth={3} aria-hidden /> Ejercicio completado
+                                      </div>
+                                    )}
+                                    {doneSets.length > 0 && (
+                                      <div className="mt-2.5 rounded-xl border border-emerald-400/50 bg-emerald-500/5 px-2.5 py-2">
+                                        <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-ink2">Registradas · toca para corregir</p>
+                                        <div className="flex flex-wrap gap-1.5">
+                                          {doneSets.map(({ x, si }) => (
+                                            <button key={si}
+                                              onClick={() => patchWorkout(w.exercises.map((y, i) => i !== ei ? y : { ...y, sets: y.sets.map((z, j) => j !== si ? z : { ...z, done: false }) }))}
+                                              className="flex min-h-9 items-center gap-1 rounded-lg bg-emerald-500/15 px-2 text-xs font-bold tabular-nums text-emerald-800 active:scale-95 dark:text-emerald-300"
+                                              aria-label={`Serie ${si + 1} registrada: ${ex.weight === false ? '' : `${fromKg(x.w)} ${unitLbl()} por `}${x.r}. Tocar para corregir`}>
+                                              <span className="text-ink2">S{si + 1}</span> {ex.weight === false ? `${x.r}` : `${fromKg(x.w)}${unitLbl()} × ${x.r}`}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                    <div className="mt-1.5 flex items-center gap-1">
+                                      <button onClick={() => addSet(ei)} className="flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-brand-700 dark:text-brand-300"><Plus size={14} aria-hidden /> serie</button>
+                                      {e.sets.length > 1 && (
+                                        <button onClick={() => delSet(ei)} className="flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-ink2" aria-label="Quitar la última serie"><Minus size={14} aria-hidden /> quitar serie</button>
+                                      )}
+                                    </div>
+                                  </>
+                                )
+                              })()}
                             </div>
                           </div>
                         )
@@ -597,6 +643,20 @@ export default function Workout({ open, onClose }) {
 
       {/* ── Acciones al final de la lista: agregar + terminar ── */}
       <div className="mt-2 border-t border-line pt-3">{footer}</div>
+
+      <Sheet open={alertOpen} onClose={() => setAlertOpen(false)} title="Aviso de descanso" subtitle="Tono y volumen al terminar el descanso">
+        <RestAlertEditor alert={alert} onChange={a => {
+          patchW({ restAlert: a })
+          // Si la sesión viene de una rutina, el cambio se guarda en ella
+          const st = useStore.getState()
+          const ri = w.routineName ? (st.routines || []).findIndex(r => r.name === w.routineName) : -1
+          if (ri >= 0) st.patch({ routines: st.routines.map((r, i) => i === ri ? { ...r, restAlert: a } : r) })
+          else st.patch({ defaultAlert: a })
+        }} />
+        <button onClick={() => s.patch({ soundOn: !s.soundOn })} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line text-sm font-semibold text-ink2">
+          {s.soundOn ? <><Volume2 size={16} /> Sonido activado: tocar para silenciar</> : <><VolumeX size={16} /> Sonido silenciado: tocar para activar</>}
+        </button>
+      </Sheet>
 
       {/* ── Selector de ejercicios (panel aparte, se queda abierto) ── */}
       <Sheet open={pickerOpen} onClose={() => setPickerOpen(false)} title="Agregar ejercicio" subtitle="Se agrega a la sesión y puedes seguir buscando">
@@ -669,9 +729,9 @@ export default function Workout({ open, onClose }) {
 function ExerciseHero({ ex }) {
   const [failed, setFailed] = useState(false)
   if (!ex.img || failed) {
-    return <div className="flex h-44 items-center justify-center text-ink3"><ExerciseImg exercise={{ ...ex, img: null }} size="h-20 w-20" /></div>
+    return <div className="flex h-28 items-center justify-center text-ink3"><ExerciseImg exercise={{ ...ex, img: null }} size="h-20 w-20" /></div>
   }
-  return <img src={ex.img} alt={ex.name} loading="lazy" className="mx-auto h-44 object-contain" onError={() => setFailed(true)} />
+  return <img src={ex.img} alt={ex.name} loading="lazy" className="mx-auto h-28 object-contain" onError={() => setFailed(true)} />
 }
 
 // ── Resumen post-entrenamiento ───────────────────────────

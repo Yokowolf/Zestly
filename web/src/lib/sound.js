@@ -9,9 +9,10 @@ export const TONES = {
   chime: { label: 'Campanilla', hint: 'Dos notas suaves' },
   bell: { label: 'Campana', hint: 'Una nota larga' },
   beep: { label: 'Pitido', hint: 'Tres toques cortos' },
+  alarm: { label: 'Alarma', hint: 'Fuerte, se oye sobre la música' },
   none: { label: 'Sin sonido', hint: 'Solo vibración' },
 }
-export const DEFAULT_ALERT = { tone: 'chime', volume: 0.7 }
+export const DEFAULT_ALERT = { tone: 'chime', volume: 0.8 }
 
 let ctx = null
 function getCtx() {
@@ -20,8 +21,46 @@ function getCtx() {
   return ctx
 }
 
-// gain máximo 0.16 a volumen 1 — sigue siendo "sutil" aunque el usuario
-// suba el volumen al tope; el margen fino lo pone el control de la rutina.
+// iOS/Safari solo deja sonar el audio si el contexto se "desbloquea" dentro
+// de un toque del usuario. Los avisos de descanso suenan desde un temporizador
+// (sin toque), así que se desbloquea una vez en el primer toque de la app.
+let unlocked = false
+function unlock() {
+  if (unlocked) return
+  try {
+    const c = getCtx()
+    const b = c.createBuffer(1, 1, 22050)
+    const src = c.createBufferSource()
+    src.buffer = b
+    src.connect(c.destination)
+    src.start(0)
+    unlocked = true
+  } catch { /* sin audio */ }
+}
+if (typeof window !== 'undefined') {
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, unlock, { passive: true }))
+}
+
+// Atenuar la música/otros sonidos del dispositivo mientras suena el aviso:
+// la API de sesión de audio (Safari/iOS 16.4+) con tipo "transient" hace que
+// el sistema baje el volumen de lo demás durante el aviso y lo restaure al
+// terminar. En navegadores sin esa API el aviso simplemente se mezcla.
+let duckTimer = null
+function duck(ms) {
+  try {
+    const as = navigator.audioSession
+    if (!as) return
+    as.type = 'transient'
+    clearTimeout(duckTimer)
+    duckTimer = setTimeout(() => { try { as.type = 'auto' } catch { /* noop */ } }, ms + 400)
+  } catch { /* noop */ }
+}
+function buzz(pattern) {
+  try { navigator.vibrate?.(pattern) } catch { /* sin vibración */ }
+}
+
+// Curva de volumen: 100% = ganancia 0.9 (se oye sobre música), con curva
+// cuadrática para que el control tenga recorrido útil en los niveles bajos.
 function note({ freq, duration, delay = 0, type = 'sine', volume = 1, attack = 0.01 }) {
   try {
     const c = getCtx()
@@ -30,7 +69,8 @@ function note({ freq, duration, delay = 0, type = 'sine', volume = 1, attack = 0
     const gain = c.createGain()
     osc.type = type
     osc.frequency.value = freq
-    const peak = Math.max(0.0005, 0.16 * Math.max(0, Math.min(1, volume)))
+    const vv = Math.max(0, Math.min(1, volume))
+    const peak = Math.max(0.0005, 0.9 * vv * vv)
     gain.gain.setValueAtTime(0.0001, startAt)
     gain.gain.exponentialRampToValueAtTime(peak, startAt + attack)
     gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration)
@@ -40,8 +80,15 @@ function note({ freq, duration, delay = 0, type = 'sine', volume = 1, attack = 0
   } catch { /* Web Audio no disponible o bloqueado — sin sonido, sin romper el flujo */ }
 }
 
+const TONE_MS = { chime: 300, bell: 900, beep: 500, alarm: 1300, none: 0 }
+
 function play(toneId, volume) {
+  if (toneId !== 'none') duck(TONE_MS[toneId] || 800)
+  buzz(toneId === 'alarm' ? [250, 100, 250, 100, 250] : [180, 80, 180])
   switch (toneId) {
+    case 'alarm':
+      for (let i = 0; i < 4; i++) note({ freq: i % 2 ? 1500 : 1200, duration: 0.18, volume, type: 'square', delay: i * 0.28, attack: 0.004 })
+      break
     case 'bell':
       note({ freq: 660, duration: 0.9, volume, attack: 0.005 })
       note({ freq: 1320, duration: 0.5, volume: volume * 0.35, attack: 0.005 })

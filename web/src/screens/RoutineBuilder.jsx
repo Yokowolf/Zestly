@@ -61,6 +61,41 @@ export function DragHandle(props) {
   )
 }
 
+// Editor del aviso de fin de descanso (tono + volumen + escuchar). Se usa en
+// el constructor de rutinas y dentro de la sesión en vivo.
+export function RestAlertEditor({ alert = DEFAULT_ALERT, onChange }) {
+  return (
+    <div className="card p-3.5">
+    <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink2">Tono</p>
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tono del aviso">
+      {Object.entries(TONES).map(([id, t]) => (
+        <Chip key={id} on={alert.tone === id} onClick={() => { onChange({ ...alert, tone: id }); previewTone(id, alert.volume) }} title={t.hint}>
+          {t.label}
+        </Chip>
+      ))}
+    </div>
+    <label className="mt-3 flex items-center gap-3 text-xs font-semibold text-ink2">
+      <Volume2 size={16} className="shrink-0 text-ink2" aria-hidden="true" />
+      <span className="w-16 shrink-0">Volumen</span>
+      <input
+        type="range" min={0} max={100} step={5} value={Math.round((alert.volume ?? DEFAULT_ALERT.volume) * 100)}
+        onChange={e => onChange({ ...alert, volume: parseInt(e.target.value, 10) / 100 })}
+        onPointerUp={() => previewTone(alert.tone, alert.volume)}
+        className="h-11 flex-1 accent-brand-600"
+        aria-label="Volumen del aviso"
+        disabled={alert.tone === 'none'}
+      />
+      <span className="w-10 text-right tabular-nums">{Math.round((alert.volume ?? DEFAULT_ALERT.volume) * 100)}%</span>
+    </label>
+    <button type="button" onClick={() => previewTone(alert.tone, alert.volume)} disabled={alert.tone === 'none'}
+      className="mt-2 flex min-h-11 items-center gap-2 rounded-xl border border-accent-300 bg-accent-50 px-3 text-xs font-bold text-accent-800 disabled:opacity-50 dark:border-accent-800 dark:bg-accent-900/30 dark:text-accent-200">
+      <Play size={14} /> Escuchar
+    </button>
+    <p className="mt-2 text-[11px] text-ink2">El botón de sonido de la sesión silencia todos los avisos sin cambiar esta configuración.</p>
+  </div>
+  )
+}
+
 // Constructor de rutinas: nombre, días, ejercicios con sets/reps/descanso,
 // orden (arrastrando) y el aviso sonoro de descanso.
 export default function RoutineBuilder({ draft, onClose }) {
@@ -152,6 +187,9 @@ export default function RoutineBuilder({ draft, onClose }) {
       </div>
       </div>
 
+      <SectionTitle>Aviso de fin de descanso</SectionTitle>
+      <RestAlertEditor alert={alert} onChange={a => upd({ restAlert: a })} />
+
       <SectionTitle>Ejercicios de la rutina ({r.exercises.length})</SectionTitle>
       {r.exercises.length > 1 && (
         <div className="card mb-2.5 flex items-end gap-2.5 p-3">
@@ -207,37 +245,6 @@ export default function RoutineBuilder({ draft, onClose }) {
           </div>
         </SortableContext>
       </DndContext>
-
-      {/* ── Aviso de descanso: tono + volumen (se oye en la sesión) ── */}
-      <SectionTitle>Aviso de fin de descanso</SectionTitle>
-      <div className="card p-3.5">
-        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink2">Tono</p>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tono del aviso">
-          {Object.entries(TONES).map(([id, t]) => (
-            <Chip key={id} on={alert.tone === id} onClick={() => { upd({ restAlert: { ...alert, tone: id } }); previewTone(id, alert.volume) }} title={t.hint}>
-              {t.label}
-            </Chip>
-          ))}
-        </div>
-        <label className="mt-3 flex items-center gap-3 text-xs font-semibold text-ink2">
-          <Volume2 size={16} className="shrink-0 text-ink2" aria-hidden="true" />
-          <span className="w-16 shrink-0">Volumen</span>
-          <input
-            type="range" min={0} max={100} step={5} value={Math.round((alert.volume ?? DEFAULT_ALERT.volume) * 100)}
-            onChange={e => upd({ restAlert: { ...alert, volume: parseInt(e.target.value, 10) / 100 } })}
-            onPointerUp={() => previewTone(alert.tone, alert.volume)}
-            className="h-11 flex-1 accent-brand-600"
-            aria-label="Volumen del aviso"
-            disabled={alert.tone === 'none'}
-          />
-          <span className="w-10 text-right tabular-nums">{Math.round((alert.volume ?? DEFAULT_ALERT.volume) * 100)}%</span>
-        </label>
-        <button type="button" onClick={() => previewTone(alert.tone, alert.volume)} disabled={alert.tone === 'none'}
-          className="mt-2 flex min-h-11 items-center gap-2 rounded-xl border border-accent-300 bg-accent-50 px-3 text-xs font-bold text-accent-800 disabled:opacity-50 dark:border-accent-800 dark:bg-accent-900/30 dark:text-accent-200">
-          <Play size={14} /> Escuchar
-        </button>
-        <p className="mt-2 text-[11px] text-ink2">El botón de sonido en la sesión silencia todos los avisos sin cambiar esta configuración.</p>
-      </div>
 
       <SectionTitle right={
         <div className="flex overflow-hidden rounded-lg border border-line text-xs font-bold" role="group" aria-label="Modo del banco">

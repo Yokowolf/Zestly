@@ -62,7 +62,7 @@ export default function Welcome({ onStart }) {
       <div className="relative flex flex-col items-center gap-1">
         <Logo size={52} />
         <h1 className="font-display mt-2 text-2xl font-bold tracking-tight">
-          Ze<span className="text-brand-600">stly</span>
+          Ze<span className="text-brand-700 dark:text-brand-500">stly</span>
         </h1>
         <p className="text-[10.5px] font-bold uppercase tracking-widest text-accent-600">
           Disciplina · Resiliencia · Compromiso

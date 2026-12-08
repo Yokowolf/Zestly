@@ -109,8 +109,8 @@ export function Sheet({ open, onClose, title, subtitle, children, locked = false
         role="dialog" aria-modal="true" aria-labelledby={title ? `${id}-title` : undefined}
         className="mx-auto flex h-[100dvh] w-full max-w-xl flex-col overflow-hidden bg-bg2 fade-up md:my-6 md:h-auto md:max-h-[85dvh] md:rounded-3xl md:border md:border-line md:shadow-2xl"
       >
-        <div className="shrink-0 border-b border-line px-5 pb-3 pt-4">
-          <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-line md:hidden" />
+        <div className={`shrink-0 border-b border-line px-5 ${top ? 'pb-2 pt-3' : 'pb-3 pt-4'}`}>
+          <div className={`mx-auto h-1 w-9 rounded-full bg-line md:hidden ${top ? 'mb-2' : 'mb-3'}`} />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {title && <h2 id={`${id}-title`} tabIndex={-1} className="font-display text-lg font-bold outline-none">{title}</h2>}
@@ -123,7 +123,7 @@ export function Sheet({ open, onClose, title, subtitle, children, locked = false
             )}
           </div>
         </div>
-        {top && <div className="shrink-0 px-4 pb-1 pt-3">{top}</div>}
+        {top && <div className="no-scrollbar max-h-[64dvh] shrink-0 overflow-y-auto overscroll-contain px-4 pb-1 pt-2.5">{top}</div>}
         <div
           style={top ? { WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 18px)', maskImage: 'linear-gradient(to bottom, transparent 0, #000 18px)' } : undefined}
           className={`no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-4 ${footer ? '' : 'pb-[calc(1rem+env(safe-area-inset-bottom))]'}`}>

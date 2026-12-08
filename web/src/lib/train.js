@@ -139,15 +139,23 @@ export function discardSession() {
 // no queda abierto horas ni infla la duración. Sin series hechas, se descarta.
 export const IDLE_LIMIT_MS = 45 * 60 * 1000
 
+// Última actividad conocida: la marca explícita, o (sesiones iniciadas antes
+// de que existiera la marca) la última serie registrada, o el inicio.
+export function lastActivityOf(w) {
+  if (w?.lastActivity) return w.lastActivity
+  const lastDone = Math.max(0, ...(w?.exercises || []).flatMap(e => e.sets.map(st => st.doneAt || 0)))
+  return lastDone || w?.startTs || Date.now()
+}
+
 export function idleLeftMs(w) {
-  return IDLE_LIMIT_MS - (Date.now() - (w?.lastActivity || w?.startTs || Date.now()))
+  return IDLE_LIMIT_MS - (Date.now() - lastActivityOf(w))
 }
 
 export function autoFinishIfIdle() {
   const st = useStore.getState()
   const w = st.activeWorkout
   if (!w || idleLeftMs(w) > 0) return false
-  const last = w.lastActivity || w.startTs
+  const last = lastActivityOf(w)
   const res = finishSession({ endTs: last })
   if (res) st.toast('Entrenamiento finalizado y guardado por 45 min de inactividad', 'ok')
   else { st.patch({ activeWorkout: null }); st.toast('Sesión sin series descartada por inactividad') }

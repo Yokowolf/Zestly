@@ -356,14 +356,14 @@ ${withSets} ya tiene${withSets === 1 ? '' : 'n'} series registradas que se perde
           </div>
         )}
         {rest && (
-          <div className="relative mt-2.5 overflow-hidden rounded-xl border border-accent-400/50 bg-accent-500/10 px-3 py-2.5 dark:bg-accent-500/15" role="timer" aria-live="off">
+          <div className="relative mt-2 overflow-hidden rounded-xl border border-accent-400/50 bg-accent-500/10 px-3 py-2 dark:bg-accent-500/15" role="timer" aria-live="off">
             <div className="rest-glow pointer-events-none absolute left-1/2 top-1/2 h-32 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-500/25 blur-2xl" aria-hidden />
             <div className="relative flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-accent-800 dark:text-accent-200">
-                  <Timer size={13} aria-hidden /> Descanso{rest.next ? ` · luego serie ${rest.next}` : ''}
+                  <Timer size={13} aria-hidden /> <span className="whitespace-nowrap">Descanso{rest.next && <span className="max-[380px]:hidden"> · serie {rest.next}</span>}</span>
                 </div>
-                <div className="mt-0.5 font-display text-3xl font-bold leading-none tabular-nums text-accent-800 dark:text-accent-200">{fmtClock(restLeft)}</div>
+                <div className="mt-0 font-display text-3xl font-bold leading-none tabular-nums text-accent-800 dark:text-accent-200">{fmtClock(restLeft)}</div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <div className="flex gap-1.5">
@@ -493,7 +493,7 @@ ${withSets} ya tiene${withSets === 1 ? '' : 'n'} series registradas que se perde
                   const head = () => (
                     <div className="flex items-center gap-1.5">
                       <button onClick={() => setDetail(ex)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`Ver detalle de ${ex.name || e.exerciseId}`}>
-                        {viewMode === 'list' && <ExerciseImg exercise={ex} size="h-16 w-16" rounded="rounded-xl" />}
+                        {viewMode === 'list' && <ExerciseImg exercise={ex} size="h-12 w-12" rounded="rounded-xl" />}
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-display text-base font-bold leading-tight">{ex.name || e.exerciseId}</div>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">

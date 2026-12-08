@@ -111,7 +111,7 @@ export default function App() {
         <div className="mx-auto flex w-full max-w-lg items-center gap-3 px-3 py-2.5 md:max-w-5xl">
           <button onClick={() => go({ tab: 'home' })} className="flex items-center gap-1.5 pl-1 transition-transform active:scale-95">
             <Logo size={32} />
-            <span className="font-display text-[18px] font-bold tracking-tight">Ze<span className="text-brand-600">stly</span></span>
+            <span className="font-display text-[18px] font-bold tracking-tight">Ze<span className="text-brand-700 dark:text-brand-500">stly</span></span>
           </button>
           <span className="ml-auto text-[11px] font-medium text-ink3">{TITLES[tab]}</span>
           <SyncDot />
@@ -336,7 +336,7 @@ function Splash() {
         <Logo size={68} />
       </div>
       <div className="relative fade-up font-display text-2xl font-bold tracking-tight" style={{ animationDelay: '0.15s', animationFillMode: 'backwards' }}>
-        Ze<span className="text-brand-600">stly</span>
+        Ze<span className="text-brand-700 dark:text-brand-500">stly</span>
       </div>
       <div className="relative flex items-center gap-1.5 fade-up text-xs text-ink3" style={{ animationDelay: '0.3s', animationFillMode: 'backwards' }}>
         <span>Cargando tu perfil</span>

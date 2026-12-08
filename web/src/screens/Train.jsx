@@ -155,7 +155,7 @@ export default function Train({ initialAction }) {
         <div className="card p-3">
           <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-ink2"><Dumbbell size={12} aria-hidden /> Semana</div>
           <div className="mt-1 font-display text-xl font-bold text-brand-700 dark:text-brand-300">{weekLogs.length} <span className="text-xs font-semibold text-ink2">ses.</span></div>
-          <div className="mt-1.5 flex gap-1" aria-label={`${weekLogs.length} sesiones esta semana`}>
+          <div className="mt-1.5 flex gap-1" role="img" aria-label={`${weekLogs.length} sesiones esta semana`}>
             {DAYS.map(([id], i) => {
               const dow = (i + 1) % 7
               return <span key={id} className={`h-1.5 flex-1 rounded-full ${weekDays.has(dow) ? 'bg-brand-500' : 'bg-line'}`} />

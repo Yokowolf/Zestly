@@ -36,7 +36,7 @@ export default function ExerciseSheet({ exercise, onClose }) {
       <a
         href={exercise.video || `https://www.youtube.com/results?search_query=${encodeURIComponent(exercise.name + ' técnica ejercicio')}`}
         target="_blank" rel="noopener noreferrer"
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-red-300 bg-red-50 min-h-11 text-xs font-bold text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 min-h-11 text-xs font-bold text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-400"
       >
         <PlayCircle size={15} /> Ver video corto de la técnica
       </a>

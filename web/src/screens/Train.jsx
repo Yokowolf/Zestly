@@ -4,7 +4,7 @@ import {
   CalendarDays, Trophy, Clock, Dumbbell, LibraryBig, Flame, Zap, Timer, Layers,
 } from 'lucide-react'
 import { useStore, fromKg, unitLbl } from '../store'
-import { Button, Chip, SectionTitle, Empty, ExerciseImg, Sheet } from '../components/ui'
+import { Button, Chip, SectionTitle, Empty, ExerciseImg, Sheet, ask } from '../components/ui'
 import { ROUTINE_TEMPLATES, TEMPLATE_LEVELS, TEMPLATE_CATEGORIES, EX_BY_ID, DAYS, DAY_NAMES, MUSCLES, EQUIP } from '../data/exercises'
 import { startSession, todaysRoutineIndex } from '../lib/train'
 import RoutineBuilder from './RoutineBuilder'
@@ -57,8 +57,8 @@ export default function Train({ initialAction }) {
   const weekPRs = weekLogs.reduce((n, l) => n + l.exercises.filter(e => e.pr).length, 0)
   const weekDays = new Set(weekLogs.map(l => new Date(l.startTs).getDay()))
 
-  const start = routine => {
-    if (s.activeWorkout && !confirm('Ya hay una sesión en curso. ¿Descartarla y empezar otra?')) { setWorkoutOpen(true); return }
+  const start = async routine => {
+    if (s.activeWorkout && !(await ask('Ya hay una sesión en curso. ¿Descartarla y empezar otra?', { danger: true, confirmLabel: 'Descartar y empezar' }))) { setWorkoutOpen(true); return }
     startSession({ routine })
     setPickerOpen(false)
     setWorkoutOpen(true)
@@ -221,8 +221,8 @@ export default function Train({ initialAction }) {
                   <button onClick={() => setBuilderDraft({ ...r, _index: i })} className="flex min-h-10 items-center gap-1 rounded-lg px-2 text-ink2 active:bg-card2" aria-label={`Editar ${r.name}`}><Pencil size={13} aria-hidden /> Editar</button>
                   <button onClick={() => share(r)} className="flex min-h-10 items-center justify-center rounded-lg px-2 text-accent-700 active:bg-card2 dark:text-accent-300" aria-label={`Compartir ${r.name}`}><Share2 size={14} aria-hidden /></button>
                   <button
-                    onClick={() => { if (confirm(`¿Eliminar "${r.name}"?`)) s.patch({ routines: routines.filter((_, j) => j !== i) }) }}
-                    className="flex min-h-10 items-center justify-center rounded-lg px-2 text-red-500 active:bg-card2" aria-label={`Eliminar ${r.name}`}><Trash2 size={14} aria-hidden /></button>
+                    onClick={async () => { if (await ask(`¿Eliminar "${r.name}"?`, { danger: true, confirmLabel: 'Eliminar' })) s.patch({ routines: routines.filter((_, j) => j !== i) }) }}
+                    className="flex min-h-10 items-center justify-center rounded-lg px-2 text-rose-500 active:bg-card2" aria-label={`Eliminar ${r.name}`}><Trash2 size={14} aria-hidden /></button>
                 </div>
               </div>
             </div>

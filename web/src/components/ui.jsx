@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useStore } from '../store'
 
@@ -28,7 +29,7 @@ export function Button({ children, variant = 'primary', className = '', loading 
     primary: 'bg-brand-700 text-white shadow-[0_2px_10px_-2px_rgb(14_116_144/0.5)] hover:bg-brand-600 active:bg-brand-800 active:shadow-none disabled:opacity-50 disabled:shadow-none disabled:hover:bg-brand-700',
     ghost: 'border border-line text-ink2 bg-card hover:bg-card2 hover:border-brand-300 active:bg-card2 dark:hover:border-brand-800',
     accent: 'bg-accent-600 text-white shadow-[0_2px_10px_-2px_rgb(124_58_237/0.45)] hover:bg-accent-500 active:bg-accent-500 active:brightness-90 active:shadow-none disabled:opacity-50 disabled:shadow-none disabled:hover:bg-accent-600',
-    danger: 'border border-red-300 text-red-500 bg-transparent hover:bg-red-50 active:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/40 dark:active:bg-red-950/40',
+    danger: 'border border-rose-300 text-rose-500 bg-transparent hover:bg-rose-50 active:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40 dark:active:bg-rose-950/40',
   }
   return (
     <button
@@ -99,6 +100,7 @@ export function Sheet({ open, onClose, title, subtitle, children, locked = false
 
   if (!open) return null
   return (
+    createPortal(
     <div
       className="fixed inset-0 z-50 flex flex-col bg-black/45 backdrop-blur-sm"
       onClick={e => { if (e.target === e.currentTarget && !locked) onClose?.() }}
@@ -121,13 +123,17 @@ export function Sheet({ open, onClose, title, subtitle, children, locked = false
             )}
           </div>
         </div>
-        {top && <div className="shrink-0 px-4 pt-3">{top}</div>}
-        <div className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-4 ${footer ? '' : 'pb-[calc(1rem+env(safe-area-inset-bottom))]'}`}>
+        {top && <div className="shrink-0 px-4 pb-1 pt-3">{top}</div>}
+        <div
+          style={top ? { WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 18px)', maskImage: 'linear-gradient(to bottom, transparent 0, #000 18px)' } : undefined}
+          className={`no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-4 ${footer ? '' : 'pb-[calc(1rem+env(safe-area-inset-bottom))]'}`}>
           {children}
         </div>
         {footer && <div className="shrink-0 border-t border-line bg-bg2 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+      document.body
+    )
   )
 }
 
@@ -161,7 +167,7 @@ export function Toasts() {
           key={t.id}
           role={t.type === 'err' ? 'alert' : undefined}
           className={`fade-up rounded-xl border bg-card px-4 py-2.5 text-[13px] font-medium shadow-lg ${
-            t.type === 'err' ? 'border-red-300 text-red-500 dark:border-red-900'
+            t.type === 'err' ? 'border-rose-300 text-rose-600 dark:text-rose-300 dark:border-rose-900'
             : t.type === 'ok' ? 'border-emerald-300 text-emerald-600 dark:border-emerald-900 dark:text-emerald-400'
             : 'border-line text-ink'
           }`}
@@ -214,5 +220,43 @@ export function ExerciseImg({ exercise, size = 'h-14 w-14', rounded = 'rounded-x
       className={`${size} ${rounded} shrink-0 border border-line bg-white object-cover`}
       onError={() => setFailed(true)}
     />
+  )
+}
+
+// ── Confirmación propia ──────────────────────────────────
+// Reemplaza window.confirm(): el diálogo nativo se bloquea en vistas
+// incrustadas y apps instaladas (el botón parecía "no hacer nada") y no se
+// puede estilizar ni leer bien. `await ask('¿Seguro?', { danger: true })`.
+let askImpl = null
+export function ask(message, { confirmLabel = 'Aceptar', cancelLabel = 'Cancelar', danger = false } = {}) {
+  if (!askImpl) return Promise.resolve(window.confirm(message))
+  return new Promise(resolve => askImpl({ message, confirmLabel, cancelLabel, danger, resolve }))
+}
+
+export function ConfirmHost() {
+  const [q, setQ] = useState(null)
+  useEffect(() => {
+    askImpl = req => setQ(req)
+    return () => { askImpl = null }
+  }, [])
+  useEffect(() => {
+    if (!q) return
+    const onKey = e => { if (e.key === 'Escape') close(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!q) return null
+  const close = v => { q.resolve(v); setQ(null) }
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 px-6 backdrop-blur-sm" onClick={e => { if (e.target === e.currentTarget) close(false) }}>
+      <div role="alertdialog" aria-modal="true" aria-label={q.message} className="fade-up w-full max-w-sm rounded-2xl border border-line bg-bg2 p-5 shadow-2xl">
+        <p className="whitespace-pre-line text-[15px] font-semibold leading-snug">{q.message}</p>
+        <div className="mt-5 flex gap-2.5">
+          <button autoFocus onClick={() => close(false)} className="min-h-12 flex-1 rounded-xl border border-line bg-card text-sm font-semibold text-ink2 active:scale-95">{q.cancelLabel}</button>
+          <button onClick={() => close(true)} className={`min-h-12 flex-1 rounded-xl text-sm font-bold active:scale-95 ${q.danger ? 'border border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-400/40 dark:bg-rose-500/15 dark:text-rose-300' : 'bg-brand-700 text-white'}`}>{q.confirmLabel}</button>
+        </div>
+      </div>
+    </div>,
+    document.body
   )
 }

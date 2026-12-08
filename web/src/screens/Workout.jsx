@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { DndContext, closestCenter } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
-import { Sheet, Input, Button, Chip, SectionTitle, ExerciseImg, Empty, Bar } from '../components/ui'
+import { Sheet, Input, Button, Chip, SectionTitle, ExerciseImg, Empty, Bar, ask } from '../components/ui'
 import { useStore, fromKg, toKg, unitLbl } from '../store'
 import { EXERCISES, EX_BY_ID, WARMUP_BLOCKS } from '../data/exercises'
 import { bestWeight, exerciseHistory, buildSessionExercises, finishSession, discardSession, idleLeftMs } from '../lib/train'
@@ -41,6 +41,8 @@ export default function Workout({ open, onClose }) {
   const [sweepId, setSweepId] = useState(null) // exerciseId recién completado: barrido de luz (solo visual)
   const [, tick] = useState(0)
   const [alertOpen, setAlertOpen] = useState(false)
+  const [removeOpen, setRemoveOpen] = useState(false)
+  const [removeSel, setRemoveSel] = useState(() => new Set())
   const [slot, setSlot] = useState(null) // contenedor fijo del ejercicio abierto
   const sensors = useLongPressSensors()
 
@@ -221,14 +223,31 @@ export default function Workout({ open, onClose }) {
     ...e, sets: [...e.sets, { w: e.sets.at(-1)?.w ?? null, r: e.sets.at(-1)?.r ?? null, done: false, doneAt: null }],
   }))
   const delSet = ei => patchWorkout(w.exercises.map((e, i) => i !== ei ? e : { ...e, sets: e.sets.slice(0, -1) }))
-  const removeEx = ei => {
-    const e = w.exercises[ei]
-    if (e.sets.some(st => st.done) && !confirm(`"${EX_BY_ID[e.exerciseId]?.name || 'Ejercicio'}" ya tiene series registradas. ¿Quitarlo de la sesión?`)) return
-    patchWorkout(w.exercises.filter((_, i) => i !== ei))
+  // Agregar/quitar ejercicios actualiza también la rutina guardada (no en
+  // "Entreno libre"): lo que cambias en vivo queda para la próxima vez.
+  const syncRoutine = exercises => {
+    if (!w.routineName) return
+    const st = useStore.getState()
+    const ri = (st.routines || []).findIndex(r => r.name === w.routineName)
+    if (ri < 0) return
+    const newEx = exercises.map(e => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.reps, rest: e.rest, block: e.block }))
+    st.patch({ routines: st.routines.map((r, i) => i === ri ? { ...r, exercises: newEx } : r) })
+  }
+  const commitExercises = next => { patchWorkout(next); syncRoutine(next) }
+
+  const removeMany = async idxs => {
+    const withSets = idxs.filter(i => w.exercises[i].sets.some(st => st.done)).length
+    const msg = `¿Quitar ${idxs.length} ejercicio${idxs.length === 1 ? '' : 's'} de la sesión${w.routineName ? ' y de la rutina "' + w.routineName + '"' : ''}?` +
+      (withSets ? `
+${withSets} ya tiene${withSets === 1 ? '' : 'n'} series registradas que se perderán.` : '')
+    if (!(await ask(msg, { danger: true, confirmLabel: 'Quitar' }))) return false
+    commitExercises(w.exercises.filter((_, i) => !idxs.includes(i)))
+    s.toast(`${idxs.length} ejercicio${idxs.length === 1 ? '' : 's'} quitado${idxs.length === 1 ? '' : 's'}`, 'ok')
+    return true
   }
 
   const addExercise = (ex, block = 'main') => {
-    patchWorkout([...w.exercises, ...buildSessionExercises([{ exerciseId: ex.id, block }])])
+    commitExercises([...w.exercises, ...buildSessionExercises([{ exerciseId: ex.id, block }])])
     setQ('')
     setCollapsed(new Set(w.exercises.map(x => x.exerciseId).filter(id => id !== ex.id)))
     setFocusId(ex.id)
@@ -239,18 +258,18 @@ export default function Workout({ open, onClose }) {
     const existing = new Set(w.exercises.map(e => e.exerciseId))
     const toAdd = blockDef.ex.filter(id => !existing.has(id)).map(id => ({ exerciseId: id, block: blockDef.type }))
     if (!toAdd.length) { s.toast('Ese bloque ya está agregado'); return }
-    patchWorkout([...w.exercises, ...buildSessionExercises(toAdd)])
+    commitExercises([...w.exercises, ...buildSessionExercises(toAdd)])
     s.toast(`${blockDef.name} agregado`, 'ok')
   }
 
-  const finish = () => {
+  const finish = async () => {
     const hasDone = w.exercises.some(e => e.sets.some(st => st.done))
     if (hasDone) {
-      if (!confirm('¿Terminar el entrenamiento y guardar la sesión?')) return
+      if (!(await ask('¿Terminar el entrenamiento y guardar la sesión?', { confirmLabel: 'Terminar y guardar' }))) return
     }
     const res = finishSession()
     if (!res) {
-      if (confirm('No registraste ningún set. ¿Descartar la sesión?')) { discardSession(); onClose() }
+      if (await ask('No registraste ningún set. ¿Descartar la sesión?', { danger: true, confirmLabel: 'Descartar' })) { discardSession(); onClose() }
       return
     }
     setExTimer(null)
@@ -367,10 +386,13 @@ export default function Workout({ open, onClose }) {
           <Button variant="ghost" onClick={() => setPickerOpen(true)} className="flex w-auto! shrink-0 items-center justify-center gap-1.5 px-4"><Plus size={16} aria-hidden /> Agregar</Button>
           <Button onClick={finish} className={`flex min-w-0 flex-1 items-center justify-center gap-2 ${pendingEx === 0 && totalSets > 0 ? 'bg-emerald-600! hover:bg-emerald-500!' : ''}`}><Flag size={16} aria-hidden /> Terminar{doneSets > 0 ? ` · ${doneSets} series` : ''}</Button>
         </div>
-        <button onClick={() => { if (confirm('¿Descartar la sesión en curso? Se perderán las series registradas.')) { discardSession(); onClose() } }}
-          className="mt-1 flex min-h-10 w-full items-center justify-center text-xs font-semibold text-ink2">
+        <div className="mt-1 flex">
+          <button onClick={() => { setRemoveSel(new Set()); setRemoveOpen(true) }} disabled={w.exercises.length === 0} className="flex min-h-10 flex-1 items-center justify-center gap-1 text-xs font-semibold text-ink2 disabled:opacity-40"><Trash2 size={14} aria-hidden /> Quitar ejercicios</button>
+                  <button onClick={async () => { if (await ask('¿Descartar la sesión en curso? Se perderán las series registradas.', { danger: true, confirmLabel: 'Descartar sesión' })) { discardSession(); onClose() } }}
+          className="flex min-h-10 flex-1 items-center justify-center text-xs font-semibold text-ink2">
           Descartar sesión
         </button>
+        </div>
       </div>
   )
 
@@ -482,13 +504,12 @@ export default function Workout({ open, onClose }) {
                         </div>
                       </button>
                       <button onClick={() => toggleCollapse(e.exerciseId)} aria-expanded className="flex h-11 w-10 items-center justify-center rounded-lg text-ink2 active:bg-card2" aria-label="Comprimir ejercicio"><ChevronUp size={18} /></button>
-                      <button onClick={() => removeEx(ei)} className="flex h-11 w-10 items-center justify-center rounded-lg text-ink3 active:bg-card2" aria-label={`Quitar ${ex.name || 'ejercicio'} de la sesión`}><Trash2 size={17} /></button>
                     </div>
                   )
 
                   const timerBtn = (st, si, cls) => timed && (
                     exTimer?.ei === ei && exTimer?.si === si ? (
-                      <button onClick={stopTimer} className={`flex h-12 items-center justify-center gap-1 rounded-xl bg-red-500/15 font-display text-sm font-bold text-red-600 dark:text-red-400 ${cls}`} aria-label="Detener cronómetro">
+                      <button onClick={stopTimer} className={`flex h-12 items-center justify-center gap-1 rounded-xl bg-rose-500/15 font-display text-sm font-bold text-rose-600 dark:text-rose-400 ${cls}`} aria-label="Detener cronómetro">
                         {fmtSec(timerLeft)} ■
                       </button>
                     ) : (
@@ -655,6 +676,32 @@ export default function Workout({ open, onClose }) {
         }} />
         <button onClick={() => s.patch({ soundOn: !s.soundOn })} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line text-sm font-semibold text-ink2">
           {s.soundOn ? <><Volume2 size={16} /> Sonido activado: tocar para silenciar</> : <><VolumeX size={16} /> Sonido silenciado: tocar para activar</>}
+        </button>
+      </Sheet>
+
+      <Sheet open={removeOpen} onClose={() => setRemoveOpen(false)} title="Quitar ejercicios" subtitle={w.routineName ? `Se quitan también de la rutina "${w.routineName}"` : 'Solo de esta sesión (entreno libre)'}>
+        <div className="flex flex-col gap-2">
+          {w.exercises.map((e, ei) => {
+            const ex = EX_BY_ID[e.exerciseId] || {}
+            const on = removeSel.has(ei)
+            const done = e.sets.filter(st => st.done).length
+            return (
+              <button key={`${e.exerciseId}-${ei}`} type="button" aria-pressed={on}
+                onClick={() => setRemoveSel(prev => { const n = new Set(prev); if (n.has(ei)) n.delete(ei); else n.add(ei); return n })}
+                className={`flex min-h-14 items-center gap-3 rounded-xl border p-2 text-left transition-colors ${on ? 'border-rose-400 bg-rose-500/10' : 'border-line bg-card'}`}>
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${on ? 'border-rose-500 bg-rose-500 text-white' : 'border-ink3'}`}>{on && <Check size={14} strokeWidth={3} aria-hidden />}</span>
+                <ExerciseImg exercise={ex} size="h-10 w-10" rounded="rounded-lg" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{ex.name || e.exerciseId}</span>
+                  <span className="text-[11px] text-ink2">{done}/{e.sets.length} series{done > 0 ? ' registradas' : ''}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <button onClick={async () => { if (await removeMany([...removeSel])) setRemoveOpen(false) }} disabled={removeSel.size === 0}
+          className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 text-sm font-bold text-rose-700 active:scale-[0.97] disabled:opacity-40 dark:border-rose-400/40 dark:bg-rose-500/15 dark:text-rose-300">
+          <Trash2 size={16} aria-hidden /> Quitar {removeSel.size || ''} seleccionado{removeSel.size === 1 ? '' : 's'}
         </button>
       </Sheet>
 

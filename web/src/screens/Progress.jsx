@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Flame, Scale, Droplets, Beef, Plus, Ruler, LineChart, Dumbbell, Clock, Trophy, Camera, Trash2, ChevronDown } from 'lucide-react'
 import { useStore, fromKg, unitLbl } from '../store'
 import { Bars, HBars, MonthCalendar } from '../components/charts'
-import { SectionTitle, Empty, Sheet, Button, Chip, Input } from '../components/ui'
+import { SectionTitle, Empty, Sheet, Button, Chip, Input, ask } from '../components/ui'
 import { EX_BY_ID, MUSCLES } from '../data/exercises'
 import { exName, exerciseHistory } from '../lib/train'
 import { round1 } from '../lib/calc'
@@ -310,8 +310,8 @@ function PhotoGallery() {
     e.target.value = ''
   }
 
-  const del = i => {
-    if (!confirm('¿Eliminar esta foto de progreso?')) return
+  const del = async i => {
+    if (!(await ask('¿Eliminar esta foto de progreso?', { danger: true, confirmLabel: 'Eliminar' }))) return
     s.patch({ progressPhotos: photos.filter((_, j) => j !== i) })
     setViewer(null)
   }

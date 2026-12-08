@@ -7,7 +7,7 @@ import { useStore, rolloverIfNewDay } from './store'
 import { getActiveReminders } from './lib/reminders'
 import { EX_BY_ID } from './data/exercises'
 import { watchAuth } from './lib/firebase'
-import { Toasts } from './components/ui'
+import { Toasts, ConfirmHost, ask } from './components/ui'
 import { autoFinishIfIdle } from './lib/train'
 import Welcome from './screens/Welcome'
 import Onboarding from './screens/Onboarding'
@@ -105,6 +105,7 @@ export default function App() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col md:max-w-5xl">
       <Toasts />
+      <ConfirmHost />
 
       <header className="sticky top-0 z-40 border-b border-line bg-bg2/95 shadow-[0_4px_16px_rgb(0_0_0/0.05)] backdrop-blur-lg dark:shadow-[0_4px_16px_rgb(0_0_0/0.28)]">
         <div className="mx-auto flex w-full max-w-lg items-center gap-3 px-3 py-2.5 md:max-w-5xl">
@@ -288,7 +289,7 @@ function SessionPill({ onResume }) {
   )
 }
 
-function importSharedRoutine() {
+async function importSharedRoutine() {
   const data = new URLSearchParams(location.search).get('r')
   if (!data) return
   history.replaceState(null, '', location.pathname)
@@ -314,7 +315,7 @@ function importSharedRoutine() {
       }))
     if (!name || !exercises.length) throw new Error()
     const s = useStore.getState()
-    if (!confirm(`¿Importar la rutina compartida "${name}" (${exercises.length} ejercicios)?`)) return
+    if (!(await ask(`¿Importar la rutina compartida "${name}" (${exercises.length} ejercicios)?`, { confirmLabel: 'Importar' }))) return
     s.patch({ routines: [...(s.routines || []), { name, days, exercises, createdAt: Date.now() }] })
     s.toast(`Rutina "${name}" importada`, 'ok')
   } catch {

@@ -13,7 +13,7 @@ const CAT_ICONS = {
   'Condimentos y salsas': Soup, 'Especias y saborizantes': Leaf,
   'Embutidos y procesados': Ham, 'Suplementos': Pill,
 }
-import { Sheet, Input, Button, Chip } from '../components/ui'
+import { Sheet, Input, Button, Chip, ask } from '../components/ui'
 import { useStore } from '../store'
 import { FOOD_CATS, FOODS, QUICK } from '../data/foods'
 import { callAI, callAIWithImage, parseAIJson, hasKey } from '../lib/ai'
@@ -323,7 +323,7 @@ function SearchTab({ onAdd }) {
                 {customFoods.map((f, i) => (
                   <div key={i} className="flex items-center gap-1">
                     <div className="min-w-0 flex-1"><FoodRow f={f} onClick={() => setSel(f)} /></div>
-                    <button onClick={() => { if (confirm(`¿Eliminar "${f.name}"?`)) s.patch({ customFoods: customFoods.filter((_, j) => j !== i) }) }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink2" aria-label={`Eliminar ${f.name}`}><Trash2 size={15} /></button>
+                    <button onClick={async () => { if (await ask(`¿Eliminar "${f.name}"?`, { danger: true, confirmLabel: 'Eliminar' })) s.patch({ customFoods: customFoods.filter((_, j) => j !== i) }) }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink2" aria-label={`Eliminar ${f.name}`}><Trash2 size={15} /></button>
                   </div>
                 ))}
               </div>
@@ -647,7 +647,7 @@ function RecipesTab({ onAdd }) {
               <Plus size={16} className="shrink-0 text-brand-700 dark:text-brand-300" aria-hidden="true" />
             </button>
             <button
-              onClick={() => { if (confirm(`¿Eliminar la receta "${r.name}"?`)) s.patch({ recipes: s.recipes.filter((_, j) => j !== i) }) }}
+              onClick={async () => { if (await ask(`¿Eliminar la receta "${r.name}"?`, { danger: true, confirmLabel: 'Eliminar' })) s.patch({ recipes: s.recipes.filter((_, j) => j !== i) }) }}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink2"
               aria-label={`Eliminar receta ${r.name}`}
             >

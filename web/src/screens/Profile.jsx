@@ -10,7 +10,7 @@ import { signIn, logOut } from '../lib/firebase'
 import { pushSupported, subscribeToPush, unsubscribeFromPush, isPushSubscribed } from '../lib/push'
 import { getKey, setKey } from '../lib/ai'
 import { calcNutrition, GOALS, ACTIVITIES } from '../lib/calc'
-import { Sheet, Button, Input, Chip } from '../components/ui'
+import { Sheet, Button, Input, Chip, ask } from '../components/ui'
 import { RestAlertEditor } from './RoutineBuilder'
 import { DEFAULT_ALERT, TONES } from '../lib/sound'
 import { exName } from '../lib/train'
@@ -214,8 +214,8 @@ export default function Profile() {
       </Section>
 
       <button
-        onClick={() => { if (confirm('¿Seguro? Se borrarán todos tus datos locales.')) { localStorage.clear(); location.reload() } }}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-red-300 py-3 text-sm font-semibold text-red-500 dark:border-red-900"
+        onClick={async () => { if (await ask('¿Seguro? Se borrarán todos tus datos locales.', { danger: true, confirmLabel: 'Borrar' })) { localStorage.clear(); location.reload() } }}
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 py-3 text-sm font-semibold text-rose-500 dark:border-rose-900"
       >
         <Trash2 size={15} /> Reiniciar todos los datos
       </button>
@@ -392,11 +392,11 @@ function ImportRow() {
   const onFile = e => {
     const file = e.target.files[0]; if (!file) return
     const reader = new FileReader()
-    reader.onload = ev => {
+    reader.onload = async ev => {
       try {
         const data = JSON.parse(ev.target.result)
         if (!data.profile || !data.nutrition) throw new Error()
-        if (!confirm('¿Restaurar este respaldo? Reemplazará tus datos actuales.')) return
+        if (!(await ask('¿Restaurar este respaldo? Reemplazará tus datos actuales.', { confirmLabel: 'Restaurar' }))) return
         // Solo claves conocidas y del tipo correcto — un archivo editado a
         // mano no puede inyectar campos arbitrarios en el estado.
         s.patch(sanitizeBackup(data))

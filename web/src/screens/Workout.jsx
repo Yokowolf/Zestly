@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Check, Circle, Plus, Minus, Search, Trash2, Timer, Flag, Flame, Trophy, Hash, Repeat2, Clock,
   ChevronDown, ChevronUp, LayoutGrid, List, PersonStanding, Volume2, VolumeX, ArrowRight,
@@ -39,6 +40,7 @@ export default function Workout({ open, onClose }) {
   const [focusId, setFocusId] = useState(null) // exerciseId a enfocar (recién agregado o "siguiente")
   const [sweepId, setSweepId] = useState(null) // exerciseId recién completado: barrido de luz (solo visual)
   const [, tick] = useState(0)
+  const [slot, setSlot] = useState(null) // contenedor fijo del ejercicio abierto
   const sensors = useLongPressSensors()
 
   const setViewMode = m => { setViewModeState(m); try { localStorage.setItem('zs_view', m) } catch { /* sin localStorage */ } }
@@ -259,7 +261,7 @@ export default function Workout({ open, onClose }) {
   const onDragEnd = blockId => ({ active, over }) => {
     if (!over || active.id === over.id) return
     const listed = w.exercises.map((e, ei) => ({ e, ei })).filter(x => x.e.block === blockId)
-      .sort((a, b2) => (exDone(a.e) === exDone(b2.e)) ? 0 : exDone(a.e) ? -1 : 1)
+      .sort((a, b2) => (exDone(a.e) === exDone(b2.e)) ? 0 : exDone(a.e) ? 1 : -1)
     const ids = listed.map(x => `${x.e.exerciseId}::${x.ei}`)
     const from = ids.indexOf(active.id), to = ids.indexOf(over.id)
     if (from < 0 || to < 0) return
@@ -287,10 +289,12 @@ export default function Workout({ open, onClose }) {
   const grouped = BLOCKS.map(b => ({
     ...b,
     list: w.exercises.map((e, ei) => ({ e, ei })).filter(x => x.e.block === b.id)
-      .sort((a, b2) => (exDone(a.e) === exDone(b2.e)) ? 0 : exDone(a.e) ? -1 : 1),
+      .sort((a, b2) => (exDone(a.e) === exDone(b2.e)) ? 0 : exDone(a.e) ? 1 : -1),
   })).filter(b => b.list.length)
 
   const idleLeft = idleLeftMs(w)
+  const openEntry = w.exercises.map((e, ei) => ({ e, ei })).find(x => !collapsed.has(x.e.exerciseId))
+  const pinnedSortId = openEntry ? `${openEntry.e.exerciseId}::${openEntry.ei}` : null
   const header = (
       <div className="rounded-2xl border border-line bg-card p-2.5 shadow-sm">
         <div className="flex items-center gap-1.5">
@@ -345,6 +349,7 @@ export default function Workout({ open, onClose }) {
             <div className="relative mt-2"><Bar pct={(restLeft / rest.total) * 100} className="bg-accent-500" /></div>
           </div>
         )}
+        <div ref={setSlot} className="mt-2 empty:hidden" />
       </div>
   )
 
@@ -363,8 +368,8 @@ export default function Workout({ open, onClose }) {
 
   return (
     <Sheet open={open} onClose={() => onClose()} title={w.name} locked
-      top={header} footer={footer}
-      subtitle={pendingEx === 0 && totalSets > 0 ? '¡Todo completado! Termina cuando quieras' : `${doneSets}/${totalSets} series · ${pendingEx} ejercicio${pendingEx === 1 ? '' : 's'} pendiente${pendingEx === 1 ? '' : 's'}`}>
+      top={header}
+      subtitle={pendingEx === 0 && totalSets > 0 ? '¡Todo completado! Termina cuando quieras' : undefined}>
 
       {/* ── Cabecera fija: progreso + reloj; en descanso, el contador manda ── */}
 
@@ -381,7 +386,7 @@ export default function Workout({ open, onClose }) {
             <span className="text-[11px] font-semibold tabular-nums text-ink2">{blockDone}/{block.list.length}</span>
           </div>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => { try { navigator.vibrate?.(20) } catch { /* sin vibración */ } }} onDragEnd={onDragEnd(block.id)}>
-            <SortableContext items={block.list.map(x => `${x.e.exerciseId}::${x.ei}`)} strategy={verticalListSortingStrategy}>
+            <SortableContext items={block.list.map(x => `${x.e.exerciseId}::${x.ei}`).filter(id => id !== pinnedSortId)} strategy={verticalListSortingStrategy}>
               <div className="flex flex-col gap-2.5">
                 {block.list.map(({ e, ei }) => {
                   const ex = EX_BY_ID[e.exerciseId] || {}
@@ -403,6 +408,11 @@ export default function Workout({ open, onClose }) {
                   const sweep = sweepId === e.exerciseId ? 'card-sweep' : ''
                   const stage = !allDone && !isCollapsed ? 'stage-card' : ''
                   const sortId = `${e.exerciseId}::${ei}`
+                  const pinned = slot && sortId === pinnedSortId
+                  // El ejercicio abierto se dibuja en la zona fija de arriba (fuera del scroll)
+                  const wrap = node => pinned
+                    ? createPortal(<div key={sortId}>{node}</div>, slot)
+                    : <SortableRow key={sortId} id={sortId} whole>{() => node}</SortableRow>
                   // Texto de ayuda con la serie de la última vez ("ant. 22.5 × 10")
                   const ghostTxt = si => {
                     const gw = ghostW(si), gr = ghostR(si)
@@ -482,10 +492,8 @@ export default function Workout({ open, onClose }) {
 
                   // ── Vista cuadrícula: el GIF protagonista + celdas de sets ──
                   if (viewMode === 'grid') {
-                    return (
-                      <SortableRow key={sortId} id={sortId} whole className="sticky top-0 z-10">
-                        {() => (
-                          <div data-ex={e.exerciseId} className={`card max-h-[52dvh] overflow-y-auto overscroll-contain transition-colors duration-300 ${doneCard} ${focusRing} ${stage} ${sweep}`}>
+                      return wrap(
+                          <div data-ex={e.exerciseId} className={`card max-h-[42dvh] overflow-y-auto overscroll-contain transition-colors duration-300 ${doneCard} ${focusRing} ${stage} ${sweep}`}>
                             <button onClick={() => setDetail(ex)} className="block w-full bg-white" aria-label={`Ver detalle de ${ex.name || e.exerciseId}`}>
                               <ExerciseHero ex={ex} />
                             </button>
@@ -523,15 +531,11 @@ export default function Workout({ open, onClose }) {
                               )}
                             </div>
                           </div>
-                        )}
-                      </SortableRow>
-                    )
+                        )
                   }
 
-                  return (
-                    <SortableRow key={sortId} id={sortId} whole className="sticky top-0 z-10">
-                      {() => (
-                        <div data-ex={e.exerciseId} className={`card max-h-[52dvh] overflow-y-auto overscroll-contain p-3 shadow-lg transition-colors duration-300 ${doneCard} ${focusRing} ${stage} ${sweep}`}>
+                    return wrap(
+                        <div data-ex={e.exerciseId} className={`card max-h-[42dvh] overflow-y-auto overscroll-contain p-3 shadow-lg transition-colors duration-300 ${doneCard} ${focusRing} ${stage} ${sweep}`}>
                           {head()}
                           {/* Encabezado de columnas: # | peso | reps | ✓ */}
                           <div className={`mt-3 grid items-center gap-2 px-0.5 text-[11px] font-bold uppercase tracking-wider text-ink2 ${timed ? 'grid-cols-[2rem_1fr_1fr_4rem_3rem]' : 'grid-cols-[2rem_1fr_1fr_3rem]'}`} aria-hidden>
@@ -582,9 +586,7 @@ export default function Workout({ open, onClose }) {
                             {e.sets.length > 1 && <button onClick={() => delSet(ei)} className="flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-ink2 active:bg-card2"><Minus size={14} aria-hidden /> Quitar</button>}
                           </div>
                         </div>
-                      )}
-                    </SortableRow>
-                  )
+                      )
                 })}
               </div>
             </SortableContext>
@@ -593,7 +595,8 @@ export default function Workout({ open, onClose }) {
         )
       })}
 
-      {/* ── Barra inferior fija: agregar + terminar siempre a un toque ── */}
+      {/* ── Acciones al final de la lista: agregar + terminar ── */}
+      <div className="mt-2 border-t border-line pt-3">{footer}</div>
 
       {/* ── Selector de ejercicios (panel aparte, se queda abierto) ── */}
       <Sheet open={pickerOpen} onClose={() => setPickerOpen(false)} title="Agregar ejercicio" subtitle="Se agrega a la sesión y puedes seguir buscando">
